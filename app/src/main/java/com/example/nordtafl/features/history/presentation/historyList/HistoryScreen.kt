@@ -1,4 +1,4 @@
-package com.nordtafl.features.history.presentation.historyList
+package com.example.nordtafl.features.history.presentation.historyList
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +57,6 @@ fun HistoryScreen(
             )
         }
 
-        // Si se selecciona una partida, muestra el panel de Replay jugada a jugada
         if (selectedRecord != null) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D24)),

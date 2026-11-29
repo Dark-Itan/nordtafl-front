@@ -1,8 +1,7 @@
-package com.nordtafl.core.theme
+package com.example.nordtafl.core.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paleta de Colores Nórdica NordTafl
 val DeepBlack = Color(0xFF0F1115)      // Fondo principal
 val DarkSlate = Color(0xFF1A1D24)      // Superficies y contenedores
 val BorderGray = Color(0xFF2A2F3D)     // Bordes y divisores

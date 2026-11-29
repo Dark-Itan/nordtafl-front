@@ -1,4 +1,4 @@
-package com.nordtafl.features.onboarding.presentation
+package com.example.nordtafl.features.onboarding.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,17 +9,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.nordtafl.core.security.TokenManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun TutorialScreen(
     onFinishTutorial: () -> Unit = {}
 ) {
     var step by remember { mutableIntStateOf(0) }
+
+    // 1. Herramientas para guardar en memoria
+    val context = LocalContext.current
+    val tokenManager = remember { TokenManager(context) }
+    val scope = rememberCoroutineScope()
+
+    // 2. Función que guarda y navega
+    val finalizarTutorial = {
+        scope.launch {
+            tokenManager.saveOnboardingCompleted() // Guardamos en DataStore
+            onFinishTutorial() // Navegamos al Login
+        }
+    }
 
     val titles = listOf(
         "EL TABLERO ASIMÉTRICO",
@@ -56,12 +72,12 @@ fun TutorialScreen(
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif
             )
-            TextButton(onClick = onFinishTutorial) {
+            TextButton(onClick = { finalizarTutorial() }) {
                 Text("SALTAR", color = Color(0xFF8A90A2))
             }
         }
 
-        // Simulador de Video / Ilustración Animada
+        //  Ilustración Animada
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -125,7 +141,7 @@ fun TutorialScreen(
 
             Button(
                 onClick = {
-                    if (step < 3) step++ else onFinishTutorial()
+                    if (step < 3) step++ else finalizarTutorial() // <-- Ahora guarda y navega
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B0000))
             ) {

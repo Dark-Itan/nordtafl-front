@@ -1,3 +1,4 @@
+# Android Studio / IntelliJ (Configuración local del IDE)
 *.iml
 .gradle
 /local.properties
@@ -7,9 +8,27 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+.idea/
 .DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+
+# Archivos de build (pesados e innecesarios)
+build/
+.gradle/
+
+# Secretos y API Keys (NUNCA subir esto)
+app/google-services.json
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Archivos generados por herramientas locales
+estructura-front-src.txt
+estructura-front.txt
+*.log
+*.hprof
