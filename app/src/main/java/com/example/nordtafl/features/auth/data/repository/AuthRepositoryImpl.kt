@@ -14,17 +14,23 @@ class AuthRepositoryImpl(
     override suspend fun login(correo: String, password: String): Result<UserSession> {
         return try {
             val response = remoteDataSource.login(correo, password)
-            if (response.success) {
-                val data = response.data
+            val data = response.data
+            if (response.success && data != null) {
+
                 tokenManager.saveTokens(data.accessToken, data.refreshToken)
+
                 Result.success(
                     UserSession(
-                        userId = data.user.id, nombre = data.user.nombre, correo = data.user.correo,
-                        rol = data.user.rol, accessToken = data.accessToken, refreshToken = data.refreshToken
+                        userId = data.user?.id ?: "",
+                        nombre = data.user?.nombre ?: "",
+                        correo = data.user?.correo ?: "",
+                        rol = data.user?.rol ?: "",
+                        accessToken = data.accessToken ?: "",
+                        refreshToken = data.refreshToken ?: ""
                     )
                 )
             } else {
-                Result.failure(Exception("Credenciales incorrectas"))
+                Result.failure(Exception("Credenciales incorrectas o respuesta inválida"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -34,7 +40,8 @@ class AuthRepositoryImpl(
     override suspend fun register(nombre: String, correo: String, password: String): Result<Unit> {
         return try {
             val response = remoteDataSource.register(nombre, correo, password, "jugador", true)
-            if (response.success) Result.success(Unit) else Result.failure(Exception("No se pudo completar el registro"))
+            if (response.success) Result.success(Unit)
+            else Result.failure(Exception("No se pudo completar el registro"))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -64,10 +71,9 @@ class AuthRepositoryImpl(
     override suspend fun verifyOtp(correo: String, codigo: String): Result<Unit> {
         return try {
             val response = remoteDataSource.verifyOtp(correo, codigo)
-            if (response.success && response.data.verificado) {
-                response.data.accessToken?.let { token ->
-                    tokenManager.saveTokens(token, response.data.refreshToken ?: "")
-                }
+            val data = response.data
+            if (response.success && data?.verificado == true) {
+                tokenManager.saveTokens(data.accessToken, data.refreshToken ?: "")
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Código OTP incorrecto o expirado"))
@@ -80,9 +86,8 @@ class AuthRepositoryImpl(
     override suspend fun loginWithGoogle(idToken: String): Result<GoogleAuthResult> {
         return try {
             val response = remoteDataSource.loginWithGoogle(idToken)
-            if (response.success) {
-                val data = response.data
-
+            val data = response.data
+            if (response.success && data != null) {
                 if (data.requiereVerificacion == true) {
                     Result.success(GoogleAuthResult.RequiresVerification(data.correo ?: ""))
                 } else if (data.accessToken != null && data.user != null) {
@@ -90,8 +95,12 @@ class AuthRepositoryImpl(
                     Result.success(
                         GoogleAuthResult.Success(
                             UserSession(
-                                userId = data.user.id, nombre = data.user.nombre, correo = data.user.correo,
-                                rol = data.user.rol, accessToken = data.accessToken, refreshToken = data.refreshToken ?: ""
+                                userId = data.user?.id ?: "",
+                                nombre = data.user?.nombre ?: "",
+                                correo = data.user?.correo ?: "",
+                                rol = data.user?.rol ?: "",
+                                accessToken = data.accessToken ?: "",
+                                refreshToken = data.refreshToken ?: ""
                             )
                         )
                     )
@@ -123,13 +132,17 @@ class AuthRepositoryImpl(
     override suspend fun refreshToken(refreshToken: String): Result<UserSession> {
         return try {
             val response = remoteDataSource.refreshToken(refreshToken)
-            if (response.success) {
-                val data = response.data
+            val data = response.data
+            if (response.success && data != null) {
                 tokenManager.saveTokens(data.accessToken, data.refreshToken)
                 Result.success(
                     UserSession(
-                        userId = "", nombre = "", correo = "", rol = "",
-                        accessToken = data.accessToken, refreshToken = data.refreshToken
+                        userId = "",
+                        nombre = "",
+                        correo = "",
+                        rol = "",
+                        accessToken = data.accessToken ?: "",
+                        refreshToken = data.refreshToken ?: ""
                     )
                 )
             } else {

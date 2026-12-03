@@ -7,12 +7,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 val Context.dataStore by preferencesDataStore(name = "auth_prefs")
 
-class TokenManager(private val context: Context) {
+class TokenManager(private val context: Context) : SessionPreferences {
 
     companion object {
         private const val PREFS_NAME = "secure_auth_prefs"
@@ -47,7 +49,7 @@ class TokenManager(private val context: Context) {
         editor.commit()
     }
 
-    suspend fun getAccessToken(): String? {
+    override suspend fun getAccessToken(): String? {
         return try {
             securePrefs?.getString(KEY_ACCESS_TOKEN, null)
         } catch (e: Exception) {
@@ -84,11 +86,21 @@ class TokenManager(private val context: Context) {
         return context.dataStore.data.map { it[ONBOARDING_COMPLETED] ?: false }.first()
     }
 
-    fun saveBiometricStatus(enabled: Boolean) {
-        securePrefs?.edit()?.putBoolean(KEY_BIOMETRIC_ENABLED, enabled)?.apply()
-    }
+    /**
+     * Persiste la preferencia de biometría.
+     * @return false si el almacenamiento seguro no está disponible o falla la escritura.
+     */
+    override suspend fun saveBiometricStatus(enabled: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            val editor = securePrefs?.edit() ?: return@withContext false
+            try {
+                editor.putBoolean(KEY_BIOMETRIC_ENABLED, enabled).commit()
+            } catch (e: Exception) {
+                false
+            }
+        }
 
-    fun isBiometricEnabled(): Boolean {
+    override fun isBiometricEnabled(): Boolean {
         return securePrefs?.getBoolean(KEY_BIOMETRIC_ENABLED, false) ?: false
     }
 }

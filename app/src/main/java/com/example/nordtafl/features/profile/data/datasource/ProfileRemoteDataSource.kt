@@ -1,5 +1,7 @@
 package com.example.nordtafl.features.profile.data.datasource
 
+import com.example.nordtafl.core.network.ApiErrorResponse
+import com.example.nordtafl.core.network.ApiException
 import com.example.nordtafl.features.auth.data.model.RequestOtpRequest
 import com.example.nordtafl.features.auth.data.model.RequestOtpResponse
 import com.example.nordtafl.features.auth.data.model.VerifyOtpRequest
@@ -9,68 +11,87 @@ import com.example.nordtafl.features.profile.data.model.UpdateProfileRequest
 import com.example.nordtafl.features.profile.data.model.UploadAvatarResponse
 import com.example.nordtafl.features.profile.data.model.UserProfileResponse
 import com.example.nordtafl.features.profile.data.remote.ProfileApiService
+import com.example.nordtafl.features.profile.domain.exception.ProfileException
+import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
 
+/**
+ * DataSource remoto de Profile.
+ *
+ * Contrato de errores (AGENTS.md §3):
+ *  - HttpException  -> ApiException con el `detail` real del backend.
+ *  - Cualquier otra -> se propaga intacta (IOException, etc.).
+ *
+ * Aquí NO se decide si una operación "tuvo éxito": eso es responsabilidad del
+ * repositorio/UseCase. Un fallo nunca se convierte en `false` o `null`.
+ */
 class ProfileRemoteDataSource(
     private val profileApiService: ProfileApiService
 ) {
 
-    suspend fun getProfile(token: String): UserProfileResponse {
-        return profileApiService.getUserProfile("Bearer $token")
-    }
+    private val gson = Gson()
 
-    suspend fun updateProfile(token: String, nuevoNombre: String): UserProfileResponse {
-        return profileApiService.updateProfile("Bearer $token", UpdateProfileRequest(nuevoNombre))
-    }
+    suspend fun getProfile(token: String): UserProfileResponse =
+        call { profileApiService.getUserProfile("Bearer $token") }
+
+    suspend fun updateProfile(token: String, nuevoNombre: String): UserProfileResponse =
+        call { profileApiService.updateProfile("Bearer $token", UpdateProfileRequest(nuevoNombre)) }
 
     suspend fun uploadAvatar(token: String, fileBytes: ByteArray, fileName: String): UploadAvatarResponse {
         val requestFile = fileBytes.toRequestBody("image/*".toMediaTypeOrNull())
         val body = MultipartBody.Part.createFormData("file", fileName, requestFile)
-        return profileApiService.uploadAvatar("Bearer $token", body)
+        return call { profileApiService.uploadAvatar("Bearer $token", body) }
     }
 
-    suspend fun changePassword(token: String, currentPassword: String, newPassword: String): Boolean {
-        return try {
-            profileApiService.changePassword("Bearer $token", ChangePasswordRequest(currentPassword, newPassword))
-            true
-        } catch (e: Exception) {
-            false
+    suspend fun changePassword(token: String, currentPassword: String, newPassword: String) {
+        call {
+            profileApiService.changePassword(
+                "Bearer $token",
+                ChangePasswordRequest(currentPassword, newPassword)
+            )
         }
     }
 
-    suspend fun requestDeleteOtp(correo: String): Boolean {
-        return try {
-            val request = RequestOtpRequest(correo = correo, proposito = "ELIMINAR_CUENTA")
-            val response = profileApiService.requestDeleteOtp(request)
-            response.success
-        } catch (e: Exception) {
-            false
+    suspend fun requestDeleteOtp(correo: String): RequestOtpResponse =
+        call {
+            profileApiService.requestDeleteOtp(
+                RequestOtpRequest(correo = correo, proposito = "ELIMINAR_CUENTA")
+            )
         }
+
+    suspend fun verifyDeleteOtp(correo: String, otp: String): VerifyOtpResponse =
+        call {
+            profileApiService.verifyDeleteOtp(
+                VerifyOtpRequest(correo = correo, codigo = otp, proposito = "ELIMINAR_CUENTA")
+            )
+        }
+
+    suspend fun deleteAccount(token: String, confirmationToken: String) {
+        call { profileApiService.deleteAccount("Bearer $token", confirmationToken) }
     }
 
-    suspend fun verifyDeleteOtp(correo: String, otp: String): String? {
-        return try {
-            val request = VerifyOtpRequest(correo = correo, codigo = otp, proposito = "ELIMINAR_CUENTA")
-            val response = profileApiService.verifyDeleteOtp(request)
-            if (response.success) {
-                // El back devuelve el confirmationToken en el campo accessToken
-                response.data.accessToken
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            null
+    /**
+     * Punto único de ejecución: traduce HttpException y deja pasar el resto.
+     * 401 se traduce a sesión expirada (el backend usa 401 para tokens inválidos).
+     */
+    private suspend fun <T> call(block: suspend () -> T): T =
+        try {
+            block()
+        } catch (e: HttpException) {
+            if (e.code() == 401) throw ProfileException.SessionExpired()
+            throw e.toApiException()
         }
-    }
 
-    suspend fun deleteAccount(token: String, confirmationToken: String): Boolean {
+    private fun HttpException.toApiException(): ApiException {
+        val errorBody = response()?.errorBody()?.string()
         return try {
-            profileApiService.deleteAccount("Bearer $token", confirmationToken)
-            true
-        } catch (e: Exception) {
-            false
+            val apiError = gson.fromJson(errorBody, ApiErrorResponse::class.java)
+            ApiException(apiError.detail, apiError.code)
+        } catch (ex: Exception) {
+            ApiException("Error inesperado en el servidor")
         }
     }
 }

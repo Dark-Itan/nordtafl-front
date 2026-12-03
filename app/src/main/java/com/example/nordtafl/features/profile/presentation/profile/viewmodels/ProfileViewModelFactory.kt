@@ -25,7 +25,7 @@ class ProfileViewModelFactory(
             val authRepository: AuthRepository = AuthRepositoryImpl(authDataSource, tokenManager)
 
             @Suppress("UNCHECKED_CAST")
-            return ProfileViewModel(profileRepository, authRepository, tokenManager) as T
+            return ProfileViewModel(profileRepository, authRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

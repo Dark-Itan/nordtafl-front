@@ -2,7 +2,7 @@ package com.example.nordtafl.features.lobby.data.datasource
 
 import com.example.nordtafl.features.auth.data.model.LogoutRequest
 import com.example.nordtafl.features.auth.data.remote.AuthApiService
-import com.example.nordtafl.features.game.data.model.GameResponseData
+import com.example.nordtafl.features.game.data.model.MatchmakingResponse
 import com.example.nordtafl.features.game.data.remote.GameApiService
 import com.example.nordtafl.features.profile.data.model.UserProfileResponse
 import com.example.nordtafl.features.profile.data.model.UserStatsResponse
@@ -22,7 +22,7 @@ class LobbyRemoteDataSource(
         return profileApiService.getUserStats("Bearer $token")
     }
 
-    suspend fun findMatchmaking(token: String): GameResponseData {
+    suspend fun findMatchmaking(token: String): MatchmakingResponse {
         return gameApiService.findMatchmaking("Bearer $token")
     }
 

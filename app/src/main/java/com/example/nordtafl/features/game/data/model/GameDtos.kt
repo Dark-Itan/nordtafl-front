@@ -2,7 +2,7 @@ package com.example.nordtafl.features.game.data.model
 
 data class MatchmakingResponse(val success: Boolean, val data: MatchmakingData)
 
-data class MatchmakingData(val gameId: String?, val mensaje: String?)
+data class MatchmakingData(val game: GameData)
 
 data class GameResponseData(val success: Boolean, val data: GameData)
 
@@ -18,13 +18,11 @@ data class GameData(
 
 data class MoveRequest(val origen: String, val destino: String)
 
-// La respuesta mantiene success y data. Los campos extra (estado, ganador) ya NO van aquí.
 data class MoveResponseData(
     val success: Boolean,
     val data: MoveData
 )
 
-// Aquí es donde realmente vienen los datos del JSON que envía el back
 data class MoveData(
     val id: String,
     val numeroMovimiento: Int,

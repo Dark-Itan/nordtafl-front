@@ -16,12 +16,13 @@ class LobbyRepositoryImpl(
         try {
             val profileResponse = remoteDataSource.getUserProfile(token)
             val statsResponse = remoteDataSource.getUserStats(token)
+            val profile = profileResponse.data
             return UserProfile(
-                nombre = profileResponse.data.nombre,
-                correo = profileResponse.data.correo,
-                rol = profileResponse.data.rol,
+                nombre = profile?.nombre.orEmpty(),
+                correo = profile?.correo.orEmpty(),
+                rol = profile?.rol.orEmpty(),
                 elo = statsResponse.data.elo,
-                avatarUrl = profileResponse.data.avatarUrl
+                avatarUrl = profile?.avatarUrl
             )
         } catch (e: Exception) {
             throw Exception("No se pudo cargar el perfil: ${e.message}")
@@ -32,7 +33,8 @@ class LobbyRepositoryImpl(
         val token = tokenManager.getAccessToken() ?: throw Exception("Sesión expirada")
         return try {
             val response = remoteDataSource.findMatchmaking(token)
-            MatchResult(gameId = response.data.id)
+            // Coincidimos con la estructura del backend: data.game.id
+            MatchResult(gameId = response.data.game.id)
         } catch (e: Exception) {
             throw Exception("Error al buscar partida: ${e.message}")
         }

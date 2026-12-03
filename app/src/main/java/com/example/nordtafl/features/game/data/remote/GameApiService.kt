@@ -10,7 +10,7 @@ import retrofit2.http.Path
 interface GameApiService {
 
     @POST("api/v1/games/matchmaking")
-    suspend fun findMatchmaking(@Header("Authorization") bearerToken: String): GameResponseData
+    suspend fun findMatchmaking(@Header("Authorization") bearerToken: String): MatchmakingResponse
 
     @GET("api/v1/games/{gameId}")
     suspend fun getGameById(

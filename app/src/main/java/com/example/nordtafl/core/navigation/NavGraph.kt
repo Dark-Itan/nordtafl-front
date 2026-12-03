@@ -14,7 +14,10 @@ import com.example.nordtafl.features.lobby.presentation.home.LobbyScreen
 import com.example.nordtafl.features.game.presentation.board.screen.GameScreen
 import com.example.nordtafl.features.game.presentation.board.viewmodels.GameViewModel
 import com.example.nordtafl.features.game.presentation.board.viewmodels.GameViewModelFactory
+import com.example.nordtafl.features.history.data.datasource.HistoryRemoteDataSource
 import com.example.nordtafl.features.history.presentation.historyList.HistoryScreen
+import com.example.nordtafl.features.history.presentation.historyList.HistoryViewModel
+import com.example.nordtafl.features.history.presentation.historyList.HistoryViewModelFactory
 import com.example.nordtafl.features.ranking.presentation.leaderboard.screen.RankingScreen
 import com.example.nordtafl.features.profile.presentation.profile.screen.ProfileScreen
 import com.example.nordtafl.core.network.RetrofitClient
@@ -178,7 +181,15 @@ fun NordTaflNavGraph() {
             )
         }
         composable("history") {
+            val factory = HistoryViewModelFactory(
+                context = context,
+                tokenManager = tokenManager,
+                dataSource = HistoryRemoteDataSource(RetrofitClient.historyApiService)
+            )
+            val historyViewModel: HistoryViewModel = viewModel(factory = factory)
+
             HistoryScreen(
+                viewModel = historyViewModel,
                 onBackToLobby = { navController.popBackStack() }
             )
         }

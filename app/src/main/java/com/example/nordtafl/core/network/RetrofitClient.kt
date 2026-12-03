@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.nordtafl.core.security.TokenManager
 import com.example.nordtafl.features.auth.data.remote.AuthApiService
 import com.example.nordtafl.features.game.data.remote.GameApiService
+import com.example.nordtafl.features.history.data.remote.HistoryApiService
 import com.example.nordtafl.features.profile.data.remote.ProfileApiService
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -13,8 +14,7 @@ import java.util.concurrent.TimeUnit
 import com.example.nordtafl.features.ranking.data.remote.RankingApiService
 object RetrofitClient {
 
-   //private const val BASE_URL = "http://192.168.1.106:8080/"
-    private const val BASE_URL = "http://10.0.2.2:8080/"
+    private const val BASE_URL = "https://nordtafl-backend-production.up.railway.app/"
 
     private lateinit var tokenManager: TokenManager
 
@@ -26,7 +26,7 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    // 1. Crear authApiService SIN Authenticator (para evitar bucle en el refresh)
+    // 1. Crear authApiService SIN Authenticator
     private val authRetrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
@@ -71,5 +71,9 @@ object RetrofitClient {
     }
     val rankingApiService: RankingApiService by lazy {
         retrofit.create(RankingApiService::class.java)
+    }
+
+    val historyApiService: HistoryApiService by lazy {
+        retrofit.create(HistoryApiService::class.java)
     }
 }

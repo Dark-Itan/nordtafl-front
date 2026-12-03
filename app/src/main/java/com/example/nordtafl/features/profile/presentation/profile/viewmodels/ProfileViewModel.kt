@@ -2,7 +2,6 @@ package com.example.nordtafl.features.profile.presentation.profile.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.nordtafl.core.security.TokenManager
 import com.example.nordtafl.features.auth.domain.repository.AuthRepository
 import com.example.nordtafl.features.profile.domain.repository.ProfileRepository
 import kotlinx.coroutines.delay
@@ -12,40 +11,42 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Fase 2: el ViewModel ya NO conoce TokenManager ni SharedPreferences.
+ * La preferencia de biometría se consulta/persiste a través del repositorio.
+ * (Fase 4 moverá validaciones y orquestación a UseCases.)
+ */
 class ProfileViewModel(
     private val repository: ProfileRepository,
-    private val authRepository: AuthRepository,
-    private val tokenManager: TokenManager
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
-        // Leemos el estado local de biometría al iniciar
-        val localBiometric = tokenManager.isBiometricEnabled()
-        _uiState.update { it.copy(isBiometricsEnabled = localBiometric) }
+        _uiState.update { it.copy(isBiometricsEnabled = repository.isBiometricEnabled()) }
         loadProfile()
     }
 
     fun loadProfile() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            try {
-                val profile = repository.getProfile()
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        nombre = profile.nombre,
-                        correo = profile.correo,
-                        avatarUrl = profile.avatarUrl,
-                        // Mantenemos la preferencia local por ahora o sincronizamos
-                        isBiometricsEnabled = tokenManager.isBiometricEnabled()
-                    )
+            repository.getProfile()
+                .onSuccess { profile ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            nombre = profile.nombre,
+                            correo = profile.correo,
+                            avatarUrl = profile.avatarUrl,
+                            isBiometricsEnabled = repository.isBiometricEnabled()
+                        )
+                    }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
-            }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = error.userMessage()) }
+                }
         }
     }
 
@@ -56,55 +57,53 @@ class ProfileViewModel(
         }
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val success = repository.updateProfile(nuevoNombre)
-            if (success) {
-                _uiState.update { it.copy(isLoading = false, nombre = nuevoNombre, nameUpdatedSuccess = true) }
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Error al actualizar el nombre") }
-            }
+            repository.updateProfile(nuevoNombre)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(isLoading = false, nombre = nuevoNombre, nameUpdatedSuccess = true)
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = error.userMessage()) }
+                }
         }
     }
 
     fun toggleBiometrics(enabled: Boolean) {
         viewModelScope.launch {
-            try {
-                // Guardamos en SharedPreferences (TokenManager)
-                tokenManager.saveBiometricStatus(enabled)
-                // Llamamos al repositorio (opcional según la regla, pero mantenemos consistencia)
-                repository.toggleBiometrics(enabled)
-                // Actualizamos UI
-                _uiState.update { it.copy(isBiometricsEnabled = enabled) }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Error al cambiar biometría") }
-            }
+            repository.toggleBiometrics(enabled)
+                .onSuccess {
+                    _uiState.update { it.copy(isBiometricsEnabled = enabled) }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(errorMessage = error.userMessage()) }
+                }
         }
     }
 
     fun uploadAvatar(bytes: ByteArray, fileName: String) {
         _uiState.update { it.copy(isUploadingAvatar = true) }
         viewModelScope.launch {
-            try {
-                val nuevaUrl = repository.uploadAvatar(bytes, fileName)
-                if (nuevaUrl != null) {
+            repository.uploadAvatar(bytes, fileName)
+                .onSuccess { nuevaUrl ->
                     _uiState.update { it.copy(isUploadingAvatar = false, avatarUrl = nuevaUrl) }
-                } else {
-                    _uiState.update { it.copy(isUploadingAvatar = false, errorMessage = "Error al subir el avatar") }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isUploadingAvatar = false, errorMessage = e.message) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isUploadingAvatar = false, errorMessage = error.userMessage())
+                    }
+                }
         }
     }
 
     fun logout(onLoggedOut: () -> Unit) {
         _uiState.update { it.copy(isLoggingOut = true) }
         viewModelScope.launch {
-            val result = authRepository.logout()
-            if (result.isSuccess) {
-                onLoggedOut()
-            } else {
-                _uiState.update { it.copy(isLoggingOut = false, errorMessage = "Error al cerrar sesión") }
-            }
+            authRepository.logout()
+                .onSuccess { onLoggedOut() }
+                .onFailure {
+                    _uiState.update { it.copy(isLoggingOut = false, errorMessage = "Error al cerrar sesión") }
+                }
         }
     }
 
@@ -115,12 +114,13 @@ class ProfileViewModel(
         }
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val success = repository.changePassword(currentPassword, newPassword)
-            if (success) {
-                _uiState.update { it.copy(isLoading = false, passwordChangedSuccess = true) }
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Contraseña actual incorrecta") }
-            }
+            repository.changePassword(currentPassword, newPassword)
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false, passwordChangedSuccess = true) }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = error.userMessage()) }
+                }
         }
     }
 
@@ -160,17 +160,16 @@ class ProfileViewModel(
 
         _uiState.update { it.copy(isSendingOtp = true, deleteOtpError = null, errorMessage = null) }
         viewModelScope.launch {
-            try {
-                val success = repository.requestDeleteOtp(_uiState.value.correo)
-                if (success) {
+            repository.requestDeleteOtp(_uiState.value.correo)
+                .onSuccess {
                     _uiState.update { it.copy(isSendingOtp = false, deleteOtpSent = true) }
                     startCooldownTimer()
-                } else {
-                    _uiState.update { it.copy(isSendingOtp = false, deleteOtpError = "Error al enviar OTP") }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isSendingOtp = false, deleteOtpError = e.message) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isSendingOtp = false, deleteOtpError = error.userMessage())
+                    }
+                }
         }
     }
 
@@ -183,9 +182,8 @@ class ProfileViewModel(
 
         _uiState.update { it.copy(isVerifyingOtp = true, deleteOtpError = null) }
         viewModelScope.launch {
-            try {
-                val confirmationToken = repository.verifyDeleteOtp(_uiState.value.correo, otp)
-                if (confirmationToken != null) {
+            repository.verifyDeleteOtp(_uiState.value.correo, otp)
+                .onSuccess { confirmationToken ->
                     _uiState.update {
                         it.copy(
                             isVerifyingOtp = false,
@@ -194,12 +192,12 @@ class ProfileViewModel(
                             deleteOtpError = null
                         )
                     }
-                } else {
-                    _uiState.update { it.copy(isVerifyingOtp = false, deleteOtpError = "Código OTP inválido") }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isVerifyingOtp = false, deleteOtpError = e.message) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isVerifyingOtp = false, deleteOtpError = error.userMessage())
+                    }
+                }
         }
     }
 
@@ -212,17 +210,16 @@ class ProfileViewModel(
 
         _uiState.update { it.copy(isDeletingAccount = true, deleteOtpError = null) }
         viewModelScope.launch {
-            try {
-                val success = repository.deleteAccount(token)
-                if (success) {
+            repository.deleteAccount(token)
+                .onSuccess {
                     _uiState.update { it.copy(isDeletingAccount = false, isAccountDeleted = true) }
                     onDeleted()
-                } else {
-                    _uiState.update { it.copy(isDeletingAccount = false, deleteOtpError = "Error al eliminar la cuenta") }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isDeletingAccount = false, deleteOtpError = e.message) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isDeletingAccount = false, deleteOtpError = error.userMessage())
+                    }
+                }
         }
     }
 
@@ -252,4 +249,11 @@ class ProfileViewModel(
             _uiState.update { it.copy(deleteCooldownSeconds = 0) }
         }
     }
+
+    /**
+     * Fase 4: desaparece cuando el ViewModel consuma Result<Unit> de los UseCases
+     * (los ProfileException ya siempre traen mensaje no nulo).
+     */
+    private fun Throwable.userMessage(): String =
+        message ?: "Ocurrió un error inesperado. Inténtalo de nuevo."
 }
