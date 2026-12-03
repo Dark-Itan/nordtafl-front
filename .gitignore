@@ -31,4 +31,5 @@ app/google-services.json
 estructura-front-src.txt
 estructura-front.txt
 *.log
-*.hprofAGENTS.md
+*.hprof
+AGENTS.md
