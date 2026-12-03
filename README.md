@@ -52,10 +52,12 @@ app/src/main/java/com/example/nordtafl/
     └── history/      # Historial de partidas
 ```
 
-Cada feature replica la misma estructura interna:
+## Estructura por Features
+
+Cada feature del proyecto replica la misma estructura interna para mantener el aislamiento y la cohesión:
 
 | Capa | Responsabilidad |
-|---|---|
+| :--- | :--- |
 | `presentation` | Pantallas Compose, `UiState` y ViewModels. La UI solo reacciona al estado. |
 | `domain` | Modelos, contratos de repositorio, validadores y UseCases. |
 | `data` | Implementaciones de repositorio, DataSources, DTOs y mapeos `toDomain()`. |
@@ -121,7 +123,6 @@ Ambos están excluidos en `.gitignore`. Si necesitas compilar la app con el inic
 
 - Flujo completo de autenticación con cuenta propia y con Google.
 - Gestión de perfil: datos, avatar, contraseña y eliminación de cuenta.
-- Acceso con huella dactilar en dispositivos compatibles.
 - Matchmaking online 1v1 y partida funcional de Hnefatafl.
 - Ranking ELO e historial de partidas.
 - Arquitectura por features con separación estricta de capas.
@@ -131,7 +132,7 @@ Ambos están excluidos en `.gitignore`. Si necesitas compilar la app con el inic
 
 - El descarte de partidas del historial se guarda **localmente**; no elimina la partida en el servidor.
 - La reproducción paso a paso de partidas antiguas aún no está implementada.
-- El matchmaking es online 1v1: no existen modo contra bot ni salas privadas por código.
+- El matchmaking es online 1v1: no existen salas privadas por código.
 - La app requiere conexión a internet para jugar; no hay modo offline.
 
 ## Roadmap · Segunda versión
